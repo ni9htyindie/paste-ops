@@ -2,6 +2,14 @@
 
 All notable changes to Paste Ops are documented here.
 
+## v0.6.1
+
+### Changed
+
+- Context export now places the file path as the **first line inside** the code block instead of in the fence info string.
+- This ensures LLMs always see the file path regardless of how the UI renders the fence.
+- Fence length is dynamically calculated based on the full body content (including the path header), so nested code blocks are handled correctly.
+
 ## v0.6.0
 
 ### Fixed

@@ -1067,10 +1067,13 @@ function buildContextText(entries, selectedIndexes) {
     if (!entry || entry.error) continue;
 
     const content = entry.isBinary ? entry.base64 : entry.text;
-    const fence = chooseFence(content);
     const kind = entry.isBinary ? "file-base64" : "file";
+    const header = `${kind}:${entry.rel}`;
 
-    blocks.push(`${fence}${kind}:${entry.rel}\n${content}\n${fence}`);
+    const fullBody = `${header}\n${content}`;
+    const fence = chooseFence(fullBody);
+
+    blocks.push(`${fence}\n${fullBody}\n${fence}`);
   }
 
   return blocks.join("\n\n") + "\n";
