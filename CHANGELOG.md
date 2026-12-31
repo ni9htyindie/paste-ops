@@ -2,6 +2,12 @@
 
 All notable changes to Paste Ops are documented here.
 
+## v0.8.1
+
+### Changed
+
+- Path list shortcut moved from `Ctrl+Alt+L` to `Ctrl+Alt+F` so all Paste Ops shortcuts are reachable with one hand.
+
 ## v0.8.0
 
 ### Added

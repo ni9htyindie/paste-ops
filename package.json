@@ -9,7 +9,7 @@
     "type": "git",
     "url": "https://github.com/ni9htyindie/paste-ops.git"
   },
-  "version": "0.8.0",
+  "version": "0.8.1",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -47,8 +47,8 @@
       },
       {
         "command": "pasteOps.copyFilesFromPathList",
-        "key": "ctrl+alt+l",
-        "mac": "cmd+alt+l"
+        "key": "ctrl+alt+f",
+        "mac": "cmd+alt+f"
       }
     ],
     "menus": {
