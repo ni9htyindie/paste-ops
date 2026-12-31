@@ -2,6 +2,19 @@
 
 All notable changes to Paste Ops are documented here.
 
+## v0.7.0
+
+### Changed
+
+- Copy selected overview now emits a flat path list with per-file character counts instead of a folder tree.
+- Removed the tree renderer (`buildOverviewTree`) entirely.
+- Rewrote README to document the unified operation syntax and current feature set.
+- Replaced the outdated legacy-syntax rules file with `file-management-rules.md`.
+
+### Removed
+
+- `LLM_RULES.md` (superseded by `file-management-rules.md`).
+
 ## v0.6.1
 
 ### Changed

@@ -1079,85 +1079,55 @@ function buildContextText(entries, selectedIndexes) {
   return blocks.join("\n\n") + "\n";
 }
 
-function buildOverviewTree(rels) {
-  const root = { dirs: new Map(), files: new Set() };
+function buildOverviewList(entries, selectedIndexes) {
+  const seen = new Set();
+  const items = [];
 
-  for (const rel of rels) {
-    const parts = rel.split("/").filter(Boolean);
-    if (!parts.length) continue;
+  for (const index of selectedIndexes) {
+    const entry = entries[index];
 
-    let node = root;
+    if (!entry || entry.error || !entry.rel) continue;
+    if (seen.has(entry.rel)) continue;
 
-    for (let i = 0; i < parts.length - 1; i++) {
-      const name = parts[i];
-
-      if (!node.dirs.has(name)) {
-        node.dirs.set(name, { dirs: new Map(), files: new Set() });
-      }
-
-      node = node.dirs.get(name);
-    }
-
-    node.files.add(parts[parts.length - 1]);
+    seen.add(entry.rel);
+    items.push({ rel: entry.rel, chars: entry.chars || 0 });
   }
 
-  const lines = [];
-  let folderCount = 0;
+  items.sort((a, b) => a.rel.localeCompare(b.rel));
 
-  function walk(node, prefix) {
-    const children = [];
+  const folders = new Set();
 
-    for (const name of node.dirs.keys()) {
-      children.push({ name, isDir: true });
-    }
+  for (const item of items) {
+    const parts = item.rel.split("/");
 
-    for (const name of node.files) {
-      children.push({ name, isDir: false });
-    }
-
-    children.sort((a, b) => a.name.localeCompare(b.name));
-
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i];
-      const last = i === children.length - 1;
-
-      lines.push(
-        prefix +
-          (last ? "└── " : "├── ") +
-          child.name +
-          (child.isDir ? "/" : "")
-      );
-
-      if (child.isDir) {
-        folderCount++;
-        walk(node.dirs.get(child.name), prefix + (last ? "    " : "│   "));
-      }
+    for (let i = 1; i < parts.length; i++) {
+      folders.add(parts.slice(0, i).join("/"));
     }
   }
 
-  walk(root, "");
+  const lines = items.map(
+    (item) =>
+      `${item.rel} ${item.chars} ${item.chars === 1 ? "character" : "characters"}`
+  );
 
-  return { text: lines.join("\n"), folders: folderCount };
+  return { lines, files: items.length, folders: folders.size };
 }
 
 function buildOverview(entries, selectedIndexes) {
-  const rels = Array.from(
-    new Set(
-      selectedIndexes
-        .map((i) => entries[i])
-        .filter((e) => e && !e.error && e.rel)
-        .map((e) => e.rel)
-    )
-  ).sort();
+  const list = buildOverviewList(entries, selectedIndexes);
 
-  if (!rels.length) {
+  if (!list.files) {
     return { text: "", files: 0, folders: 0 };
   }
 
-  const tree = buildOverviewTree(rels);
-  const text = "```text:project-overview\n" + tree.text + "\n```\n";
+  const body = list.lines.join("\n");
+  const fence = chooseFence(body);
 
-  return { text, files: rels.length, folders: tree.folders };
+  return {
+    text: `${fence}text:project-overview\n${body}\n${fence}\n`,
+    files: list.files,
+    folders: list.folders,
+  };
 }
 
 async function copyFilesAsContext(uri, uris) {
