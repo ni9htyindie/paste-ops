@@ -1130,6 +1130,203 @@ function buildOverview(entries, selectedIndexes) {
   };
 }
 
+let contextOutput;
+
+function logContext(text) {
+  if (!contextOutput) {
+    contextOutput = vscode.window.createOutputChannel("Paste Ops Context");
+  }
+  contextOutput.appendLine(text);
+}
+
+function normalizePathCandidate(raw) {
+  let s = String(raw).trim();
+  if (!s) return null;
+
+  s = s.replace(/\\/g, "/");
+  s = s.replace(/^[`'"]+|[`'"]+$/g, "").trim();
+  s = s
+    .replace(/\s+\d[\d,]*\s*(?:characters?|chars?|tokens?|bytes?)\s*$/i, "")
+    .trim();
+  s = s.replace(/[,;]$/, "").trim();
+  s = s.replace(/^(?:file|file-base64)\s*:\s*/i, "").trim();
+  s = s.replace(/^\.\//, "");
+
+  if (!s) return null;
+  if (/\s/.test(s)) return null;
+  if (/[<>|?*\0`]/.test(s)) return null;
+  if (s.split("/").includes("..")) return null;
+
+  const isAbsolute = /^(?:[a-zA-Z]:\/|\/)/.test(s);
+  if (!isAbsolute && s.includes(":")) return null;
+
+  if (s.includes("/")) return s;
+  if (/\.\w{1,10}$/.test(s)) return s;
+
+  return null;
+}
+
+function parsePathList(text) {
+  const lines = String(text).replace(/\r\n/g, "\n").split("\n");
+  const paths = [];
+  const seen = new Set();
+  let skipped = 0;
+
+  for (const raw of lines) {
+    let line = raw.trim();
+    if (!line) continue;
+
+    if (/[│├└─┬┴┌┐┘]/.test(line)) {
+      skipped++;
+      continue;
+    }
+
+    const fence = line.match(/^(?:`{3,}|~{3,})\s*(.*)$/);
+    if (fence) {
+      line = fence[1].trim();
+      if (!line) continue;
+    }
+
+    line = line.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, "");
+    line = line.replace(/^#{1,6}\s+/, "");
+
+    const candidate = normalizePathCandidate(line);
+
+    if (!candidate) {
+      skipped++;
+      continue;
+    }
+
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    paths.push(candidate);
+  }
+
+  return { paths, skipped };
+}
+
+async function resolvePathList(paths) {
+  const folders = vscode.workspace.workspaceFolders || [];
+  const found = [];
+  const seen = new Set();
+  const unresolved = [];
+
+  for (const raw of paths) {
+    let matched = null;
+
+    const isAbsolute = /^(?:[a-zA-Z]:\/|\/)/.test(raw);
+
+    if (isAbsolute) {
+      try {
+        const abs = vscode.Uri.file(raw);
+        if (vscode.workspace.getWorkspaceFolder(abs)) {
+          await vscode.workspace.fs.stat(abs);
+          matched = abs;
+        }
+      } catch {}
+    } else {
+      for (const folder of folders) {
+        const parts = raw.split("/").filter(Boolean);
+        const candidate = vscode.Uri.joinPath(folder.uri, ...parts);
+
+        try {
+          await vscode.workspace.fs.stat(candidate);
+          matched = candidate;
+          break;
+        } catch {}
+      }
+    }
+
+    if (!matched) {
+      unresolved.push(raw);
+      continue;
+    }
+
+    const key = matched.toString();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push(matched);
+  }
+
+  return { found, unresolved };
+}
+
+async function copyFilesFromPathList() {
+  try {
+    const folders = vscode.workspace.workspaceFolders;
+
+    if (!folders || folders.length === 0) {
+      vscode.window.showWarningMessage("Open a workspace folder first.");
+      return;
+    }
+
+    const text = await vscode.env.clipboard.readText();
+
+    if (!text.trim()) {
+      vscode.window.showWarningMessage("Clipboard is empty.");
+      return;
+    }
+
+    const { paths, skipped } = parsePathList(text);
+
+    if (!paths.length) {
+      vscode.window.showWarningMessage(
+        "No file paths found in the clipboard. Paste one relative path per line."
+      );
+      return;
+    }
+
+    const { found, unresolved } = await resolvePathList(paths);
+
+    if (!found.length) {
+      logContext(`No paths resolved. Candidates (${paths.length}):`);
+      paths.forEach((p) => logContext(" - " + p));
+
+      vscode.window
+        .showErrorMessage(
+          `Paste Ops: none of the ${paths.length} path(s) exist in this workspace.`,
+          "Show Output"
+        )
+        .then((choice) => {
+          if (choice === "Show Output") contextOutput.show(true);
+        });
+
+      return;
+    }
+
+    if (unresolved.length) {
+      logContext(`Unresolved paths (${unresolved.length}):`);
+      unresolved.forEach((p) => logContext(" - " + p));
+
+      vscode.window
+        .showWarningMessage(
+          `Paste Ops: ${unresolved.length} path(s) not found in this workspace.`,
+          "Show Output"
+        )
+        .then((choice) => {
+          if (choice === "Show Output") contextOutput.show(true);
+        });
+    }
+
+    if (skipped > 0) {
+      vscode.window.setStatusBarMessage(
+        `Paste Ops: ${skipped} non-path line(s) ignored`,
+        5000
+      );
+    }
+
+    await vscode.commands.executeCommand(
+      "pasteOps.copyFilesAsContext",
+      undefined,
+      found
+    );
+  } catch (e) {
+    vscode.window.showErrorMessage(
+      `Paste Ops path list failed: ${e.message}`
+    );
+  }
+}
+
 async function copyFilesAsContext(uri, uris) {
   try {
     const folders = vscode.workspace.workspaceFolders;
@@ -1245,6 +1442,10 @@ function activate(context) {
     vscode.commands.registerCommand(
       "pasteOps.copyFilesAsContext",
       copyFilesAsContext
+    ),
+    vscode.commands.registerCommand(
+      "pasteOps.copyFilesFromPathList",
+      copyFilesFromPathList
     )
   );
 }

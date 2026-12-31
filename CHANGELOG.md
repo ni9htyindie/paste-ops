@@ -2,6 +2,17 @@
 
 All notable changes to Paste Ops are documented here.
 
+## v0.8.0
+
+### Added
+
+- `Paste Ops: Copy Files as Context from Path List` command (`Ctrl+Alt+L` / `Cmd+Alt+L`).
+- Paste a plain list of file paths and get the same context preview and copy modes as Explorer selection.
+- Path list parser tolerates bullets, numbering, headings, quotes, backticks, fences, backslashes, `file:` labels, and trailing character-count annotations.
+- Overview output can be pasted straight back to fetch the full contents of those files.
+- Directories in the list are expanded recursively.
+- Unresolved paths are reported in a `Paste Ops Context` output channel.
+
 ## v0.7.0
 
 ### Changed

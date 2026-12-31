@@ -9,7 +9,7 @@
     "type": "git",
     "url": "https://github.com/ni9htyindie/paste-ops.git"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -27,6 +27,10 @@
       {
         "command": "pasteOps.copyFilesAsContext",
         "title": "Paste Ops: Copy Files as Context"
+      },
+      {
+        "command": "pasteOps.copyFilesFromPathList",
+        "title": "Paste Ops: Copy Files as Context from Path List"
       }
     ],
     "keybindings": [
@@ -40,6 +44,11 @@
         "key": "ctrl+alt+c",
         "mac": "cmd+alt+c",
         "when": "filesExplorerFocus"
+      },
+      {
+        "command": "pasteOps.copyFilesFromPathList",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l"
       }
     ],
     "menus": {
